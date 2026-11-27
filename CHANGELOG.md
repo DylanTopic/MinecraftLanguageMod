@@ -1,6 +1,19 @@
 # Changelog
 
-Each version's section becomes the notes of its release.
+Each version's section becomes the notes of its release. Rename "Unreleased" to the version when
+releasing.
+
+## Unreleased
+
+- **Quizzes while playing** (when learning Korean or English, for now): tick "Quiz me while I play"
+  in the Practice Language menu, and the game asks about what you are doing. Chop a tree and it
+  asks "What are you doing?" (뭐 하고 있어요?); answer out loud, "I am gathering wood." (나무를 모으고
+  있어요). It notices 16 activities: chopping, mining stone or ores, digging, farming, fighting
+  monsters, hunting, fishing, eating, being hungry, swimming, riding, building, waking up, the
+  Nether and rain. Only the key words count. A wrong answer shows the missing words and the answer
+  is said out loud; nothing is lost. At most one quiz a minute (adjustable), never during an item
+  challenge. Works on any server.
+- New settings: "Quizzes while playing" and "Time between quizzes".
 
 ## 0.2.0
 

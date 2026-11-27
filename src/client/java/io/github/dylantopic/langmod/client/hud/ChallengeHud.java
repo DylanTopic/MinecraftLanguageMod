@@ -311,7 +311,7 @@ public final class ChallengeHud {
 	}
 
 	/** "Correct!" in the language being learned. */
-	private static String correct(Language language) {
+	static String correct(Language language) {
 		return switch (language) {
 			case MANDARIN -> "正确!";
 			case SPANISH -> "¡Correcto!";

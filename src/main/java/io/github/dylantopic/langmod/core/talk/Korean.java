@@ -30,4 +30,14 @@ final class Korean {
 	static String topic(String noun) {
 		return endsInConsonant(noun) ? "은" : "는";
 	}
+
+	/** The object particle: 철을, 다이아몬드를. */
+	static String object(String noun) {
+		return endsInConsonant(noun) ? "을" : "를";
+	}
+
+	/** "With": 스켈레톤과, 좀비와. */
+	static String with(String noun) {
+		return endsInConsonant(noun) ? "과" : "와";
+	}
 }

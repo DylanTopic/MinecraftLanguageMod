@@ -189,6 +189,41 @@ when you close the screen or the villager is more than 8 blocks away, asleep or 
 up meanwhile wait until you are done. "Talk to villagers" in the settings turns the choice off, and
 "Villagers speak out loud" the voice.
 
+## Quizzes while you play
+
+Tick **Quiz me while I play** in the Practice Language menu (or "Quizzes while playing" in the
+settings) and, when learning Korean or English, the game asks about what you are doing and you
+answer out loud. Chop a tree and it asks "What are you doing?" (뭐 하고 있어요?); you say "I am
+gathering wood." (나무를 모으고 있어요). The popup shows the question and the answer to say, with the
+romanization and translation under Korean as for item names. Press **H** to hear the answer.
+
+| You are | It asks | You say |
+|---|---|---|
+| chopping a tree | What are you doing? | I am gathering wood. / I am cutting down a tree. |
+| mining stone | What are you doing? | I am mining stone. |
+| mining an ore | What did you find? | I found iron! / I found a diamond! (coal, copper, gold, redstone, lapis, emerald) |
+| digging dirt, sand or gravel | What are you doing? | I am digging. |
+| harvesting crops or using a hoe | What are you doing? | I am farming. |
+| hitting a monster | What is happening? | I am fighting a zombie! (skeleton, spider, creeper, enderman, slime, witch, monster) |
+| hitting a farm animal | What are you doing? | I am hunting. |
+| fishing | What are you doing? | I am fishing. |
+| eating | What are you doing? | I am eating. |
+| low on food | Are you okay? | I am hungry. |
+| in water | What are you doing? | I am swimming. |
+| riding | What are you doing? | I am riding a horse. / I am in a boat. / I am riding a minecart. |
+| placing many blocks | What are you doing? | I am building a house. |
+| waking up after a night's sleep | Did you sleep well? | Yes, I slept well. |
+| arriving in the Nether | Where are you? | I am in the Nether. It is hot! |
+| in the rain | How is the weather? | It is raining. |
+
+Only the key words count (the activity and what it is about, in any of their forms), so "I'm
+chopping some logs" or "나무 모으고 있어요" are right too. A wrong answer shows what was heard and the
+missing words, and the answer is said out loud (with "Say the name when wrong" on); after three
+tries, or 20 seconds, the quiz ends. Nothing is lost either way. Quizzes come at most once a minute
+("Time between quizzes"), the same one at most every 5 minutes, never during an item challenge
+(one starting ends the quiz) and not while a screen is open. They run on your side only, so they
+also work on servers without the mod.
+
 ## Requirements
 
 - Minecraft Java Edition **26.1.2** with Fabric Loader 0.20.1+ and Fabric API
@@ -318,6 +353,8 @@ screen. The file can also be edited by hand (then run `/langmod reload`).
 | Voice speed (`voiceSpeed`) | 0.9 | 1.0 is the voice's normal speed. |
 | Talk to villagers (`talkToVillagers`) | on | When learning Korean or English, right-clicking a villager asks whether to trade or to talk, see [Talking to villagers](#talking-to-villagers). Off, it trades straight away. |
 | Villagers speak out loud (`villagerVoice`) | on | Say a villager's answers with the language's voice. |
+| Quizzes while playing (`activityQuizzes`) | off | When learning Korean or English, ask about what you are doing and listen for the answer, see [Quizzes while you play](#quizzes-while-you-play); also the **Quiz me while I play** checkbox in the Practice Language menu. |
+| Time between quizzes (`quizIntervalSeconds`) | 60 | At least this long between two quizzes. |
 | Whisper model (`modelSize`) | small | `tiny`, `base`, `small`, `medium`, `large-v3-turbo`: loads `ggml-<size>.bin`. |
 | Speech engine (`speechEngine`) | jni | `jni` (built in, CPU) or `server` (separate whisper.cpp program, GPU). |
 | Use GPU (`useGpu`) | on | Only used by the `server` engine. |
@@ -702,11 +739,14 @@ The mod was built in five stages. To check them by hand, start `.\gradlew.bat ru
    `/summon minecraft:villager`) and right-click it. Trade opens trading; right-click again and
    choose Conversate, then say or type "What is your job?" (직업이 뭐예요?): the villager names its
    profession. With an emerald, "Do you have any bread?" and then "Here is one emerald." buys a bread.
+10. **Quizzes while playing** (added afterwards): choose Korean or English and tick "Quiz me while I
+    play" in the Practice Language menu. About 15 seconds after joining, break a log: the popup asks
+    "What are you doing?". Say "I am gathering wood." (나무를 모으고 있어요): Correct!
 
 Automated tests:
 
 ```powershell
-.\gradlew.bat test               # unit tests: names, matching in every language, pinyin, romanization, text conversion, audio, whisper-server protocol, villager conversations
+.\gradlew.bat test               # unit tests: names, matching in every language, pinyin, romanization, text conversion, audio, whisper-server protocol, villager conversations, quizzes
 .\gradlew.bat runClientGameTest  # starts the real game with a scripted speech engine, plays through all of the above
 ```
 
@@ -753,12 +793,13 @@ src/main/java/.../langmod/
   core/                                 plain Java, unit tested: pinyin, matching, audio, text, speech engines
   core/lang/                            the languages: names, answer checking, Korean romanization
   core/tts/                             the Windows voices (through PowerShell) and which voice says each language
-  core/talk/                            conversations with villagers: what the player said and the villager's answers
+  core/talk/                            conversations with villagers, and the quizzes while playing: what was said, the answers
   data/                                 per-player saved data (Fabric data attachment)
   mixin/                                ItemEntity pickup hook, player death hook, opening a villager's trading screen
   net/                                  packets between server and client
   villager/                             right-clicking villagers and conversations with them (server)
-src/client/java/.../langmod/client/     microphone, speech service, popup and overlays, settings screen, saying names, villager screens
+src/client/java/.../langmod/client/     microphone, speech service, popup and overlays, settings screen, saying names, villager screens,
+                                        quizzes while playing (client/quiz)
 src/gametest/                           client game test (runClientGameTest)
 src/test/                               unit tests and the SpeechCheck tool used by CI
 tools/                                  name, pinyin and Japanese reading generators, fixes and review lists

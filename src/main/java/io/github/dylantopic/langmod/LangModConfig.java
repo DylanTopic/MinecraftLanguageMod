@@ -120,6 +120,13 @@ public final class LangModConfig {
 	public boolean talkToVillagers = true;
 	/** A villager's answers are said out loud with the language's voice. */
 	public boolean villagerVoice = true;
+	/**
+	 * While playing, ask about what the player is doing ("What are you doing?" after chopping a
+	 * tree) and listen for the answer ("I am gathering wood."). Korean and English.
+	 */
+	public boolean activityQuizzes = false;
+	/** At least this long between two quizzes while playing. */
+	public int quizIntervalSeconds = 60;
 	/** Speed of the voice that says names: 1.0 = normal. */
 	public double voiceSpeed = 0.9;
 	/** Per language: the voice that says names, as (part of) its name; empty = chosen automatically. See /langmod voices. */
@@ -265,6 +272,7 @@ public final class LangModConfig {
 	private void validate() {
 		maxAttempts = clamp(maxAttempts, 1, 20, "maxAttempts");
 		timerSeconds = clamp(timerSeconds, 3, 600, "timerSeconds");
+		quizIntervalSeconds = clamp(quizIntervalSeconds, 10, 3600, "quizIntervalSeconds");
 		migrateOldSettings();
 
 		if (Language.byId(language).isEmpty()) {

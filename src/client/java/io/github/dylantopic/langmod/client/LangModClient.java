@@ -27,6 +27,8 @@ import io.github.dylantopic.langmod.client.config.ItemsScreen;
 import io.github.dylantopic.langmod.client.config.LangModConfigScreen;
 import io.github.dylantopic.langmod.client.config.LanguageScreen;
 import io.github.dylantopic.langmod.client.hud.ChallengeHud;
+import io.github.dylantopic.langmod.client.hud.QuizHud;
+import io.github.dylantopic.langmod.client.quiz.QuizController;
 import io.github.dylantopic.langmod.client.speech.SpeechService;
 import io.github.dylantopic.langmod.client.villager.Villagers;
 import io.github.dylantopic.langmod.client.voice.Pronouncer;
@@ -43,7 +45,8 @@ import io.github.dylantopic.langmod.net.VillagerChoicePayload;
 import io.github.dylantopic.langmod.net.VillagerReplyPayload;
 
 /**
- * Client entrypoint: microphone, speech recognition, the challenge popup and villager conversations.
+ * Client entrypoint: microphone, speech recognition, the challenge popup, villager conversations and
+ * quizzes while playing.
  */
 public class LangModClient implements ClientModInitializer {
 	private static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(LangMod.id("main"));
@@ -74,6 +77,7 @@ public class LangModClient implements ClientModInitializer {
 
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 			sendHello();
+			QuizController.get().reset();
 
 			if (!speech.ready()) {
 				ClientMessages.error(speech.statusMessage());
@@ -81,6 +85,7 @@ public class LangModClient implements ClientModInitializer {
 		});
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			challenge.reset();
+			QuizController.get().reset();
 			Pronouncer.get().stop();
 		});
 		KeyMappingHelper.registerKeyMapping(TOGGLE_DEBUG_KEY);
@@ -88,9 +93,11 @@ public class LangModClient implements ClientModInitializer {
 		KeyMappingHelper.registerKeyMapping(CHOOSE_LANGUAGE_KEY);
 		KeyMappingHelper.registerKeyMapping(HEAR_AGAIN_KEY);
 		GameMenuButtons.register();
+		QuizController.register();
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			challenge.tick();
 			ChallengeController.get().tick(client);
+			QuizController.get().tick(client);
 			MicTest.tick();
 
 			while (TOGGLE_DEBUG_KEY.consumeClick()) {
@@ -106,7 +113,10 @@ public class LangModClient implements ClientModInitializer {
 			}
 
 			while (HEAR_AGAIN_KEY.consumeClick()) {
-				ChallengeController.get().hearAgain();
+				// The answer of a quiz on screen, otherwise the name of an item got wrong.
+				if (!QuizController.get().hearAgain()) {
+					ChallengeController.get().hearAgain();
+				}
 			}
 		});
 
@@ -126,6 +136,7 @@ public class LangModClient implements ClientModInitializer {
 		});
 
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, LangMod.id("challenge"), ChallengeHud::extract);
+		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, LangMod.id("quiz"), QuizHud::extract);
 	}
 
 	/** Tells the server whether this client can take part in challenges. */

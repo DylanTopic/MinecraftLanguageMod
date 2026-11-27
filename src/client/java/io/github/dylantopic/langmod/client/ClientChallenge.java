@@ -11,6 +11,7 @@ import io.github.dylantopic.langmod.net.AttemptResultPayload;
 import io.github.dylantopic.langmod.net.ChallengeEndPayload;
 import io.github.dylantopic.langmod.net.ChallengeStartPayload;
 import io.github.dylantopic.langmod.net.ChallengeStatePayload;
+import io.github.dylantopic.langmod.client.quiz.QuizController;
 
 /**
  * Client-side mirror of the current challenge, fed by server packets and read by the HUD.
@@ -84,6 +85,7 @@ public final class ClientChallenge {
 		lastResult = null;
 		endTicks = 0;
 		debugExpected = entry;
+		QuizController.get().cancel(); // items come first, and only one microphone listens at a time
 		ChallengeController.get().onChallengeStart(active);
 	}
 

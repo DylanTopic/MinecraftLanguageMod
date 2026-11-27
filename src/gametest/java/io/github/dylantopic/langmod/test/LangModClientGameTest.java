@@ -24,6 +24,7 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
@@ -44,12 +45,14 @@ import io.github.dylantopic.langmod.client.config.GameMenuButtons;
 import io.github.dylantopic.langmod.client.config.ItemsScreen;
 import io.github.dylantopic.langmod.client.config.LangModConfigScreen;
 import io.github.dylantopic.langmod.client.config.LanguageScreen;
+import io.github.dylantopic.langmod.client.quiz.QuizController;
 import io.github.dylantopic.langmod.client.speech.SpeechService;
 import io.github.dylantopic.langmod.client.villager.VillagerChoiceScreen;
 import io.github.dylantopic.langmod.client.villager.VillagerConversationScreen;
 import io.github.dylantopic.langmod.client.voice.Pronouncer;
 import io.github.dylantopic.langmod.core.Matcher;
 import io.github.dylantopic.langmod.core.lang.Language;
+import io.github.dylantopic.langmod.core.talk.Activity;
 import io.github.dylantopic.langmod.data.PlayerLangData;
 import io.github.dylantopic.langmod.net.AttemptResultPayload;
 import io.github.dylantopic.langmod.net.ChallengeEndPayload;
@@ -284,13 +287,19 @@ public class LangModClientGameTest implements FabricClientGameTest {
 				List<AbstractWidget> widgets = minecraft.screen.children().stream().filter(AbstractWidget.class::isInstance)
 						.map(AbstractWidget.class::cast).toList();
 				long buttons = widgets.stream().filter(Button.class::isInstance).count();
-				return buttons == Language.values().length + 1 && widgets.size() == buttons + 1 && fitWithoutOverlap(widgets, minecraft.screen);
-			}), "the language menu shows every language and the pronunciation checkbox, on screen and clear of each other and Done");
+				return buttons == Language.values().length + 1 && widgets.size() == buttons + 2 && fitWithoutOverlap(widgets, minecraft.screen);
+			}), "the language menu shows every language and both checkboxes, on screen and clear of each other and Done");
 			// Its checkbox turns the pronunciation under names off, and on again. (clickScreenButton only
 			// presses buttons, so it is pressed the same way here.)
 			for (boolean expected : new boolean[] {false, true}) {
-				context.runOnClient(minecraft -> pronunciationCheckbox(minecraft.screen).onPress(new MouseButtonInfo(GLFW.GLFW_KEY_UNKNOWN, 0)));
+				context.runOnClient(minecraft -> checkbox(minecraft.screen, LanguageScreen.SHOW_PRONUNCIATION).onPress(new MouseButtonInfo(GLFW.GLFW_KEY_UNKNOWN, 0)));
 				check(LangModConfig.get().showPronunciation == expected, "the checkbox turns the pronunciation " + (expected ? "back on" : "off"));
+			}
+
+			// The other one turns the quizzes while playing on, and off again.
+			for (boolean expected : new boolean[] {true, false}) {
+				context.runOnClient(minecraft -> checkbox(minecraft.screen, LanguageScreen.ACTIVITY_QUIZZES).onPress(new MouseButtonInfo(GLFW.GLFW_KEY_UNKNOWN, 0)));
+				check(LangModConfig.get().activityQuizzes == expected, "the checkbox turns the quizzes " + (expected ? "on" : "off again"));
 			}
 			context.setScreen(() -> null);
 
@@ -412,6 +421,71 @@ public class LangModClientGameTest implements FabricClientGameTest {
 			serverCommand(singleplayer, uuid, "kill @e[type=minecraft:villager]");
 			selectLanguage(context, singleplayer, uuid, Language.MANDARIN);
 
+			// 12. Quizzes while playing: what the player is doing is asked about and answered out loud.
+			QuizController quizzes = QuizController.get();
+			setFood(singleplayer, uuid, 20);
+			selectLanguage(context, singleplayer, uuid, Language.ENGLISH);
+			context.runOnClient(minecraft -> {
+				quizzes.setUseMicrophoneForTesting(false);
+				quizzes.readyForTesting();
+				quizzes.onBlockBroken(Blocks.OAK_LOG.defaultBlockState());
+			});
+			check(context.computeOnClient(minecraft -> quizzes.quiz() == null), "no quiz while quizzes are off");
+			LangModConfig.update(c -> c.activityQuizzes = true);
+
+			// Rain starting where the player stands; a wrong answer first, then the right one.
+			serverCommand(singleplayer, uuid, "weather rain");
+			context.waitFor(minecraft -> quizzes.quiz() != null && quizzes.quiz().activity() == Activity.RAIN, 20 * 20);
+			check("How is the weather?".equals(context.computeOnClient(minecraft -> quizzes.quiz().question().text()))
+					&& "It is raining.".equals(context.computeOnClient(minecraft -> quizzes.quiz().answer().text())), "the rain quiz");
+			context.takeScreenshot("langmod-23-quiz-rain");
+			int said = Pronouncer.get().saidCount();
+			quizAnswer(context, speech, "It is sunny.");
+			check(context.computeOnClient(minecraft -> quizzes.attempts() == 1 && List.of("raining").equals(quizzes.lastCheck().missing())),
+					"a wrong answer is missing 'raining'");
+			waitUntil(context, "the answer said out loud", () -> Pronouncer.get().saidCount() == said + 1);
+			check("It is raining.".equals(Pronouncer.get().lastSaid()), "the answer is said after a wrong one (said " + Pronouncer.get().lastSaid() + ")");
+			context.takeScreenshot("langmod-24-quiz-wrong");
+			quizAnswer(context, speech, "It's raining!");
+			check(context.computeOnClient(minecraft -> quizzes.state() == QuizController.State.RESULT && quizzes.outcome() == QuizController.Outcome.CORRECT),
+					"'It's raining!' is right");
+			serverCommand(singleplayer, uuid, "weather clear");
+
+			// In Korean, after chopping a tree.
+			selectLanguage(context, singleplayer, uuid, Language.KOREAN);
+			context.runOnClient(minecraft -> {
+				quizzes.readyForTesting();
+				quizzes.onBlockBroken(Blocks.OAK_LOG.defaultBlockState());
+			});
+			check("나무를 모으고 있어요.".equals(context.computeOnClient(minecraft -> quizzes.quiz() == null ? null : quizzes.quiz().answer().text())),
+					"chopping a tree asks for 나무를 모으고 있어요");
+			context.takeScreenshot("langmod-25-quiz-korean");
+			quizAnswer(context, speech, "나무 모으고 있어요");
+			check(context.computeOnClient(minecraft -> quizzes.outcome() == QuizController.Outcome.CORRECT), "the Korean answer, without its particle, is right");
+
+			// Hunger, noticed from the food bar.
+			selectLanguage(context, singleplayer, uuid, Language.ENGLISH);
+			context.runOnClient(minecraft -> quizzes.readyForTesting());
+			setFood(singleplayer, uuid, 4);
+			context.waitFor(minecraft -> quizzes.quiz() != null && quizzes.quiz().activity() == Activity.HUNGRY, 20 * 10);
+			quizAnswer(context, speech, "I'm hungry.");
+			check(context.computeOnClient(minecraft -> quizzes.outcome() == QuizController.Outcome.CORRECT), "'I'm hungry' is right");
+			setFood(singleplayer, uuid, 20);
+
+			// An item picked up takes over from a quiz.
+			context.runOnClient(minecraft -> {
+				quizzes.readyForTesting();
+				quizzes.onBlockBroken(Blocks.STONE.defaultBlockState());
+			});
+			check(context.computeOnClient(minecraft -> quizzes.state() == QuizController.State.ASKING), "a quiz after mining stone");
+			drop(singleplayer, uuid, new ItemStack(Items.COBBLESTONE));
+			waitForChallenge(context, "Cobblestone");
+			check(context.computeOnClient(minecraft -> quizzes.state() == QuizController.State.IDLE), "the item challenge ends the quiz");
+			answer(context, speech, "Cobblestone.");
+			context.waitFor(minecraft -> ClientChallenge.get().active() == null, 100);
+			LangModConfig.update(c -> c.activityQuizzes = false);
+			selectLanguage(context, singleplayer, uuid, Language.MANDARIN);
+
 			check(command(singleplayer, uuid, "langmod reload") == 1, "/langmod reload");
 			waitUntilReady(context, singleplayer, uuid);
 		}
@@ -456,9 +530,9 @@ public class LangModClientGameTest implements FabricClientGameTest {
 		return true;
 	}
 
-	private static Checkbox pronunciationCheckbox(Screen screen) {
-		return screen.children().stream().filter(Checkbox.class::isInstance).map(Checkbox.class::cast).findFirst()
-				.orElseThrow(() -> new AssertionError("no pronunciation checkbox on " + screen));
+	private static Checkbox checkbox(Screen screen, String key) {
+		return screen.children().stream().filter(Checkbox.class::isInstance).map(Checkbox.class::cast).filter(box -> hasKey(box, key)).findFirst()
+				.orElseThrow(() -> new AssertionError("no checkbox " + key + " on " + screen));
 	}
 
 	private static boolean hasKey(AbstractWidget widget, String key) {
@@ -542,6 +616,19 @@ public class LangModClientGameTest implements FabricClientGameTest {
 		String answer = context.computeOnClient(minecraft -> ((VillagerConversationScreen) minecraft.screen).lastVillagerLine());
 		LangMod.LOGGER.info("LANGMOD-GAMETEST: said '{}' to the villager -> '{}'", line, answer);
 		return answer;
+	}
+
+	/** Answers the quiz on screen with a clip the scripted speech engine hears as {@code text}, and waits for the check. */
+	private static void quizAnswer(ClientGameTestContext context, ScriptedSpeechEngine speech, String text) {
+		speech.enqueue(text);
+		context.runOnClient(minecraft -> QuizController.get().submitClipForTesting(new float[16_000]));
+		context.waitFor(minecraft -> !QuizController.get().checking(), 100);
+		LangMod.LOGGER.info("LANGMOD-GAMETEST: answered the quiz '{}' -> {} {}", text,
+				context.computeOnClient(minecraft -> QuizController.get().state()), context.computeOnClient(minecraft -> QuizController.get().lastCheck()));
+	}
+
+	private static void setFood(TestSingleplayerContext singleplayer, UUID uuid, int food) {
+		singleplayer.getServer().runOnServer(server -> server.getPlayerList().getPlayer(uuid).getFoodData().setFoodLevel(food));
 	}
 
 	/** Runs a command with full permissions at the player's position. */

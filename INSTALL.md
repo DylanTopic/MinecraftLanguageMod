@@ -75,6 +75,8 @@ needs a 466 MB model file that isn't included in the mod.
   with it. Press **Speak** and say something, like "What is your job?" (직업이 뭐예요?), or type it;
   **Phrases** has more to try. **Trade** opens the normal trading screen (so does sneaking and
   right-clicking).
+- **Quizzes while playing** (Korean or English): tick **Quiz me while I play** in the Practice
+  Language menu. Chop a tree and it asks "What are you doing?"; say "I am gathering wood."
 - **Esc → Items** lists every item in your language. Click an item to turn it off if you never want
   to be asked about it.
 - Settings: `/langmod config`, or Mod Menu's Configure button. Every command is listed in the

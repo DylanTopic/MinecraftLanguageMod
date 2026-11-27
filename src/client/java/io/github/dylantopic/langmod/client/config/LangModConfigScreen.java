@@ -86,6 +86,10 @@ public class LangModConfigScreen extends OptionsSubScreen {
 		addVoiceOptions(config, language);
 		toggle("talkToVillagers", config.talkToVillagers, (c, v) -> c.talkToVillagers = v);
 		toggle("villagerVoice", config.villagerVoice, (c, v) -> c.villagerVoice = v);
+		toggle("activityQuizzes", config.activityQuizzes, (c, v) -> c.activityQuizzes = v);
+		choice("quizIntervalSeconds", List.of(20, 30, 45, 60, 90, 120, 180, 300), config.quizIntervalSeconds, Codec.INT,
+				v -> Component.literal(v < 60 ? v + " s" : v % 60 == 0 ? v / 60 + " min" : v / 60 + " min " + v % 60 + " s"),
+				(c, v) -> c.quizIntervalSeconds = v);
 		choice("modelSize", MODELS, config.modelSize, Codec.STRING, Component::literal, LangModConfigScreen::modelTooltip,
 				(c, v) -> c.modelSize = v);
 		choice("speechEngine", List.of("jni", "server"), config.speechEngine, Codec.STRING,

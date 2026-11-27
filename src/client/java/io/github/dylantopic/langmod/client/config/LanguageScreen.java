@@ -18,11 +18,14 @@ import io.github.dylantopic.langmod.core.lang.Language;
 /**
  * The menu for choosing which language to learn (from {@code /langmod language}, a key, or the
  * settings screen). Each language keeps its own progress; switching gives back the item of a
- * challenge in progress. A checkbox above Done turns the pronunciation under names on or off.
+ * challenge in progress. Checkboxes above Done turn the pronunciation under names and the quizzes
+ * while playing on or off.
  */
 public class LanguageScreen extends Screen {
 	/** Translation key of the pronunciation checkbox's label. */
 	public static final String SHOW_PRONUNCIATION = "langmod.language.showPronunciation";
+	/** Translation key of the quizzes checkbox's label. */
+	public static final String ACTIVITY_QUIZZES = "langmod.language.activityQuizzes";
 	private static final int BUTTON_WIDTH = 240;
 	private static final int GAP = 8;
 	private static final int ROW = 24;
@@ -42,9 +45,33 @@ public class LanguageScreen extends Screen {
 		Language current = LangModConfig.get().languageEnum();
 		hint = this.font.split(Component.translatable("langmod.language.hint"), Math.min(HINT_WIDTH, this.width - 40));
 		Language[] languages = Language.values();
-		// As many columns (filled top to bottom) as it takes to stay clear of the checkbox and Done.
+		LangModConfig config = LangModConfig.get();
+		Checkbox pronunciation = Checkbox.builder(Component.translatable(SHOW_PRONUNCIATION), this.font)
+				.selected(config.showPronunciation)
+				.onValueChange((checkbox, value) -> LangModConfig.update(c -> c.showPronunciation = value))
+				.tooltip(Tooltip.create(Component.translatable(SHOW_PRONUNCIATION + ".tooltip")))
+				.build();
+		Checkbox quizzes = Checkbox.builder(Component.translatable(ACTIVITY_QUIZZES), this.font)
+				.selected(config.activityQuizzes)
+				.onValueChange((checkbox, value) -> LangModConfig.update(c -> c.activityQuizzes = value))
+				.tooltip(Tooltip.create(Component.translatable(ACTIVITY_QUIZZES + ".tooltip")))
+				.build();
+		// The checkboxes side by side above Done, or one above the other if they do not fit.
+		int pairWidth = pronunciation.getWidth() + 2 * GAP + quizzes.getWidth();
+		boolean oneRow = pairWidth <= this.width - 40;
+		int checkboxY = this.height - 28 - ROW;
+
+		if (oneRow) {
+			pronunciation.setPosition((this.width - pairWidth) / 2, checkboxY);
+			quizzes.setPosition((this.width - pairWidth) / 2 + pronunciation.getWidth() + 2 * GAP, checkboxY);
+		} else {
+			pronunciation.setPosition((this.width - pronunciation.getWidth()) / 2, checkboxY - ROW);
+			quizzes.setPosition((this.width - quizzes.getWidth()) / 2, checkboxY);
+		}
+
+		// As many columns (filled top to bottom) as it takes to stay clear of the checkboxes and Done.
 		int below = HINT_Y + hint.size() * lineHeight() + 8;
-		int bottom = this.height - 32 - ROW;
+		int bottom = this.height - 32 - ROW * (oneRow ? 1 : 2);
 		int rowsThatFit = Math.max(1, (bottom - below - 20) / ROW + 1);
 		int columns = Math.max(1, (languages.length + rowsThatFit - 1) / rowsThatFit);
 		int rows = (languages.length + columns - 1) / columns;
@@ -60,13 +87,8 @@ public class LanguageScreen extends Screen {
 					.pos(x, y).size(buttonWidth, 20).build());
 		}
 
-		Checkbox pronunciation = Checkbox.builder(Component.translatable(SHOW_PRONUNCIATION), this.font)
-				.selected(LangModConfig.get().showPronunciation)
-				.onValueChange((checkbox, value) -> LangModConfig.update(config -> config.showPronunciation = value))
-				.tooltip(Tooltip.create(Component.translatable(SHOW_PRONUNCIATION + ".tooltip")))
-				.build();
-		pronunciation.setPosition((this.width - pronunciation.getWidth()) / 2, this.height - 28 - ROW);
 		this.addRenderableWidget(pronunciation);
+		this.addRenderableWidget(quizzes);
 
 		this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> onClose())
 				.pos(this.width / 2 - 100, this.height - 28).size(200, 20).build());
