@@ -439,11 +439,13 @@ public class LangModClientGameTest implements FabricClientGameTest {
 			check("How is the weather?".equals(context.computeOnClient(minecraft -> quizzes.quiz().question().text()))
 					&& "It is raining.".equals(context.computeOnClient(minecraft -> quizzes.quiz().answer().text())), "the rain quiz");
 			context.takeScreenshot("langmod-23-quiz-rain");
+			// The voice may still be reading the villager's last answers; count from when it is quiet.
+			waitUntil(context, "the voice to finish the villager's lines", () -> !Pronouncer.get().busy());
 			int said = Pronouncer.get().saidCount();
 			quizAnswer(context, speech, "It is sunny.");
 			check(context.computeOnClient(minecraft -> quizzes.attempts() == 1 && List.of("raining").equals(quizzes.lastCheck().missing())),
 					"a wrong answer is missing 'raining'");
-			waitUntil(context, "the answer said out loud", () -> Pronouncer.get().saidCount() == said + 1);
+			waitUntil(context, "the answer said out loud", () -> Pronouncer.get().saidCount() > said && !Pronouncer.get().busy());
 			check("It is raining.".equals(Pronouncer.get().lastSaid()), "the answer is said after a wrong one (said " + Pronouncer.get().lastSaid() + ")");
 			context.takeScreenshot("langmod-24-quiz-wrong");
 			quizAnswer(context, speech, "It's raining!");
