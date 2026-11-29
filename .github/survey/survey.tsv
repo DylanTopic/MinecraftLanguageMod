@@ -1,14 +1,14 @@
 # Survey of how well Whisper hears item names in languages LangMod might add (.github/workflows/survey.yml).
-# Earlier rounds (small model) covered Russian, Dutch, Latin, Tagalog, Japanese, Bosnian, Portuguese, Vietnamese and German. This one: Vietnamese with the medium model.
+# Earlier rounds (small model) covered Russian, Dutch, Latin, Tagalog, Japanese, Bosnian, Portuguese, Vietnamese and German, and Vietnamese with the medium model. This one: Czech with the medium model.
 # file	expected name if the voice says something else (- = the same)	text the voice says	voice	(unused)	Whisper language code
-vi_apple	-	Táo	vi-VN-NamMinhNeural	-	vi
-vi_dirt	-	Đất	vi-VN-HoaiMyNeural	-	vi
-vi_bread	-	Bánh mì	vi-VN-NamMinhNeural	-	vi
-vi_torch	-	Đuốc	vi-VN-HoaiMyNeural	-	vi
-vi_pumpkin	-	Bí ngô	vi-VN-NamMinhNeural	-	vi
-vi_glass	-	Thủy tinh	vi-VN-HoaiMyNeural	-	vi
-vi_diamond_pickaxe	-	Cuốc chim kim cương	vi-VN-NamMinhNeural	-	vi
-vi_iron_ingot	-	Phôi sắt	vi-VN-HoaiMyNeural	-	vi
-vi_wrong1	Táo	Chuối	vi-VN-HoaiMyNeural	-	vi
-vi_wrong2	Táo	Tào	vi-VN-NamMinhNeural	-	vi
-vi_wrong3	Len xanh lá cây	Len đỏ	vi-VN-HoaiMyNeural	-	vi
+cs_apple	-	Jablko	cs-CZ-AntoninNeural	-	cs
+cs_dirt	-	Hlína	cs-CZ-VlastaNeural	-	cs
+cs_bread	-	Chléb	cs-CZ-AntoninNeural	-	cs
+cs_torch	-	Louč	cs-CZ-VlastaNeural	-	cs
+cs_pumpkin	-	Dýně	cs-CZ-AntoninNeural	-	cs
+cs_glass	-	Sklo	cs-CZ-VlastaNeural	-	cs
+cs_diamond_pickaxe	-	Diamantový krumpáč	cs-CZ-AntoninNeural	-	cs
+cs_iron_ingot	-	Železný ingot	cs-CZ-VlastaNeural	-	cs
+cs_wrong1	Jablko	Hruška	cs-CZ-AntoninNeural	-	cs
+cs_wrong2	Jablko	Jablka	cs-CZ-VlastaNeural	-	cs
+cs_wrong3	Zelená vlna	Červená vlna	cs-CZ-AntoninNeural	-	cs
