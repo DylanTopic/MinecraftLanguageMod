@@ -13,6 +13,10 @@ releasing.
   Nether and rain. Only the key words count. A wrong answer shows the missing words and the answer
   is said out loud; nothing is lost. At most one quiz a minute (adjustable), never during an item
   challenge. Works on any server.
+- **Czech** can be learned too, with Minecraft's own Czech names (Jablko, Tyčka, Zelená vlna),
+  so there are 15 languages. Names are checked word by word, and spellings that sound the same
+  count ("Diamantovi krumpáč", "Chlép"); a different word, a plural or another colour does not.
+  A Czech Windows voice says the name after a wrong answer.
 - New settings: "Quizzes while playing" and "Time between quizzes".
 
 ## 0.2.0
