@@ -327,6 +327,7 @@ public final class ChallengeHud {
 			case VIETNAMESE -> "Chính xác!";
 			case GERMAN -> "Richtig!";
 			case ENGLISH -> "Correct!";
+			case CZECH -> "Správně!";
 		};
 	}
 

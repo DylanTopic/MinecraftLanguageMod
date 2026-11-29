@@ -222,6 +222,32 @@ class LanguagePacksTest {
 	}
 
 	@Test
+	void czechAnswers() throws IOException {
+		LanguagePack pack = pack(Language.CZECH);
+		assertEquals("Tyčka", pack.name("item.minecraft.stick").orElseThrow().text());
+		assertTrue(check(pack, "item.minecraft.apple", "Jablko").exact());
+		assertTrue(check(pack, "item.minecraft.apple", "jablko.").pass());
+		assertTrue(check(pack, "item.minecraft.diamond_pickaxe", "Diamantovi krumpáč").pass(), "y and i sound the same");
+		assertTrue(check(pack, "item.minecraft.bow", "Lůk").pass(), "ů and u sound the same");
+		assertTrue(check(pack, "block.minecraft.dirt", "Hlina").pass(), "vowel length");
+		assertTrue(check(pack, "block.minecraft.light", "Svjetlo").pass(), "vě said vje");
+		assertTrue(check(pack, "block.minecraft.copper_block", "Blok mňedi").pass(), "mě said mňe");
+		assertTrue(check(pack, "block.minecraft.pumpkin", "Dýňe").pass(), "ně said ňe");
+		assertTrue(check(pack, "item.minecraft.diamond_pickaxe", "Ďiamantový krumpáč").pass(), "di is soft");
+		assertTrue(check(pack, "item.minecraft.bread", "Chlép").pass(), "a final b loses its voice");
+		assertTrue(check(pack, "item.minecraft.carrot", "Mrkef").pass(), "a final v loses its voice");
+		assertTrue(check(pack, "block.minecraft.chain", "Řetěs").pass(), "a final z loses its voice");
+		assertTrue(check(pack, "block.minecraft.green_wool", "Zelenávlna.").pass(), "words run together");
+		assertTrue(check(pack, "block.minecraft.green_wool", "Zele ná vlna").pass(), "split in the wrong place");
+		assertTrue(check(pack, "block.minecraft.pumpkin", "Dyne").pass(), "accents left out, as Whisper sometimes does");
+		assertFalse(check(pack, "block.minecraft.green_wool", "Červenávlna").pass());
+		assertFalse(check(pack, "item.minecraft.apple", "Hruška").pass());
+		assertFalse(check(pack, "item.minecraft.apple", "Jablka").pass());
+		assertFalse(check(pack, "block.minecraft.green_wool", "Červená vlna").pass());
+		assertTrue(pack.isNoise(pack.normalize("Titulky vytvořil JohnyX"), pack.name("item.minecraft.apple").orElseThrow()));
+	}
+
+	@Test
 	void tagalogAnswers() throws IOException {
 		LanguagePack pack = pack(Language.FILIPINO);
 		assertEquals("Mansanas", pack.name("item.minecraft.apple").orElseThrow().text());

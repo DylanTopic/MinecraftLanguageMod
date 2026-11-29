@@ -3,7 +3,7 @@
 A Fabric mod for Minecraft 26.1.2 that teaches a language through exposure: **Mandarin Chinese**
 (Simplified), **Spanish** (Mexico), **French** (Canada), **Korean**, **Russian**, **Dutch**,
 **Latin**, **Tagalog**, **Japanese**, **Bosnian**, **Portuguese** (Brazil), **Vietnamese**,
-**German** or **English**. The first time you pick up an
+**German**, **English** or **Czech**. The first time you pick up an
 item type, you have to **say its name out loud** in the language you are learning before you get
 it. Get it wrong and a voice says the name for you, so you can hear it and try again. Speech
 recognition runs entirely on your computer with [whisper.cpp](https://github.com/ggml-org/whisper.cpp),
@@ -77,6 +77,7 @@ of the settings screen. You learn one language at a time:
 | Vietnamese | `vi_vn` | more than 4 syllables: not challenged | - (the accents are the tones) |
 | German | `de_de` | more than 2 words: not challenged | - |
 | English | `en_us` | more than 3 words: not challenged | - |
+| Czech | `cs_cz` | more than 3 words: not challenged | - |
 
 - The pronunciation under the name (pinyin, romanization, reading) can be hidden with the **Show
   pronunciation under names** checkbox in the Practice Language menu, to read the name on its own.
@@ -141,6 +142,7 @@ An English Windows usually has only English voices, so add the voice of the lang
 | Vietnamese | Vietnamese |
 | German | German (Germany) |
 | English | none: Windows comes with English voices |
+| Czech | Czech |
 
 When a language has several voices, pick one with "Voice" in the settings; changing it or "Voice
 speed" plays a sample (the word for apple). Japanese names written with kanji are read from their
@@ -338,7 +340,7 @@ screen. The file can also be edited by hand (then run `/langmod reload`).
 
 | Setting (`langmod.json` key) | Default | Meaning |
 |---|---|---|
-| Learning (`language`) | `zh_cn` | `zh_cn`, `es_mx`, `fr_ca`, `ko_kr`, `ru_ru`, `nl_nl`, `la_la`, `fil_ph`, `ja_jp`, `bs_ba`, `pt_br`, `vi_vn`, `de_de` or `en_us`, see [Choosing a language](#choosing-a-language). |
+| Learning (`language`) | `zh_cn` | `zh_cn`, `es_mx`, `fr_ca`, `ko_kr`, `ru_ru`, `nl_nl`, `la_la`, `fil_ph`, `ja_jp`, `bs_ba`, `pt_br`, `vi_vn`, `de_de`, `en_us` or `cs_cz`, see [Choosing a language](#choosing-a-language). |
 | Challenges (`enabled`) | on | Master switch. Turning it off gives held items back. |
 | Pronunciation (`showPronunciation`) | on | The pinyin, romanization or reading under names and under what was heard; also the **Show pronunciation under names** checkbox in the Practice Language menu. |
 | English name (`showEnglish`) | on | Show the item's name in your game language (usually English) in the popup; left out when it would only repeat the name. |
@@ -408,7 +410,7 @@ slightly-off pronunciations to the word it expects from context, and sometimes w
 same-sounding word with other tones even when you said it right. Tone checking is therefore
 helpful but imperfect. If it gets in the way, use `toneless` matching.
 
-### Spanish, French, Russian, Dutch, Latin, Tagalog, Bosnian, Portuguese, German and English
+### Spanish, French, Russian, Dutch, Latin, Tagalog, Bosnian, Portuguese, German, English and Czech
 
 Names are compared word by word, and these differences are ignored:
 
@@ -437,7 +439,10 @@ Names are compared word by word, and these differences are ignored:
   - in German: ß/ss, ä/e, eu/äu, v/f, a final b/d/g said p/t/k ("Brod" for Brot) and an h that only
     makes a vowel long; umlauts count, though (Äpfel, the plural, is not Apfel);
   - in English: the British spellings of names Minecraft spells the American way ("light grey wool"
-    for Light Gray Wool, colour, armour).
+    for Light Gray Wool, colour, armour);
+  - in Czech: i/y, ů/u, ě said je or ňe ("svjetlo" for Světlo, "mňedi" for mědi), soft d/t/n
+    before i and ě ("Dýňe" for Dýně), and voiced consonants at the end of a word ("Chlép" for Chléb);
+    č, š, ž, ř and the soft letters count, though (Červená vlna is not Zelená vlna).
 
 A missing, extra or different word is wrong: "manzanas" for Manzana, "laine vert" for Laine verte
 (the t of verte is pronounced), "pan" for Pain (a different nasal vowel), or "яблоки" for Яблоко.
@@ -646,7 +651,7 @@ of 26.1.2 exist in every one of these languages.
 
 Your own fixes go in `config/langmod/names_<language>.json` (e.g. `names_es_mx.json`, created on
 first start, same format); run `/langmod reload` after editing. In the languages added later
-(Russian, Dutch, Latin, Tagalog, Japanese, Bosnian, Portuguese, Vietnamese, German), names the
+(Russian, Dutch, Latin, Tagalog, Japanese, Bosnian, Portuguese, Vietnamese, German, Czech), names the
 translation left in English are left out. The Korean and Russian romanizations are worked out by the mod itself, so they need no
 data.
 

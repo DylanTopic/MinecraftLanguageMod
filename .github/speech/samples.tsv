@@ -216,3 +216,18 @@ en_article	item.minecraft.apple	The apple	en-US-GuyNeural	pass	en_us
 en_wrong_word	item.minecraft.apple	Pear	en-US-JennyNeural	fail	en_us
 en_similar_word	item.minecraft.apple	Apples	en-US-GuyNeural	fail	en_us
 en_wrong_colour	block.minecraft.green_wool	Red Wool	en-US-JennyNeural	fail	en_us
+cs_apple	item.minecraft.apple	Jablko	cs-CZ-AntoninNeural	pass	cs_cz
+cs_dirt	block.minecraft.dirt	Hlína	cs-CZ-VlastaNeural	pass	cs_cz
+cs_stick	item.minecraft.stick	Tyčka	cs-CZ-AntoninNeural	pass	cs_cz
+cs_bread	item.minecraft.bread	Chléb	cs-CZ-VlastaNeural	pass	cs_cz
+cs_torch	block.minecraft.torch	Louč	cs-CZ-AntoninNeural	pass	cs_cz
+cs_pumpkin	block.minecraft.pumpkin	Dýně	cs-CZ-VlastaNeural	pass	cs_cz
+cs_bow	item.minecraft.bow	Luk	cs-CZ-AntoninNeural	pass	cs_cz
+cs_glass	block.minecraft.glass	Sklo	cs-CZ-VlastaNeural	pass	cs_cz
+cs_green_wool	block.minecraft.green_wool	Zelená vlna	cs-CZ-AntoninNeural	pass	cs_cz
+cs_diamond_pickaxe	item.minecraft.diamond_pickaxe	Diamantový krumpáč	cs-CZ-VlastaNeural	pass	cs_cz
+cs_gold_block	block.minecraft.gold_block	Blok zlata	cs-CZ-AntoninNeural	pass	cs_cz
+cs_iron_ingot	item.minecraft.iron_ingot	Železný ingot	cs-CZ-VlastaNeural	pass	cs_cz
+cs_wrong_word	item.minecraft.apple	Hruška	cs-CZ-AntoninNeural	fail	cs_cz
+cs_similar_word	item.minecraft.apple	Jablka	cs-CZ-VlastaNeural	fail	cs_cz
+cs_wrong_colour	block.minecraft.green_wool	Červená vlna	cs-CZ-AntoninNeural	fail	cs_cz

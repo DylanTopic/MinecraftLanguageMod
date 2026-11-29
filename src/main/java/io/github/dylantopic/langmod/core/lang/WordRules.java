@@ -145,6 +145,22 @@ public enum WordRules {
 			s = s.replaceAll("es$", "is").replaceAll("os$", "us").replaceAll("e$", "i").replaceAll("o$", "u");
 			return s.replaceAll("(.)\\1+", "$1");
 		}
+	},
+	CZECH(List.of(), List.of("titulky", "titulky vytvořil johnyx", "děkuji za pozornost", "děkuji za zhlédnutí", "odebírejte")) {
+		@Override
+		public String soundKey(String word) {
+			// i/y and u/ů sound the same (vowel length never matters); ě is je after b/p/v/f and ňe after m
+			// (mě = mně), and d/t/n before ě or i are the soft ď/ť/ň; voiced consonants lose their voice at
+			// the end of a word (chléb = chlép). č, š, ž, ř, ň, ď and ť stay apart from c, s, z, r, n, d, t.
+			String s = word.replace("ch", "X").replace("č", "C").replace("š", "S").replace("ž", "Z").replace("ř", "R")
+					.replace("ň", "N").replace("ď", "D").replace("ť", "T");
+			s = s.replaceAll("([bpvf])ě", "$1je").replace("mě", "mNe").replaceAll("d(?=[ěií])", "D").replaceAll("t(?=[ěií])", "T")
+					.replaceAll("n(?=[ěií])", "N");
+			s = stripAccents(s).replace('y', 'i');
+			s = s.replaceAll("b$", "p").replaceAll("d$", "t").replaceAll("D$", "T").replaceAll("g$", "k").replaceAll("h$", "X")
+					.replaceAll("v$", "f").replaceAll("z$", "s").replaceAll("Z$", "S");
+			return s.replaceAll("(.)\\1+", "$1");
+		}
 	};
 
 	private final List<String> articles;
@@ -171,6 +187,7 @@ public enum WordRules {
 			case PORTUGUESE -> PORTUGUESE;
 			case GERMAN -> GERMAN;
 			case ENGLISH -> ENGLISH;
+			case CZECH -> CZECH;
 			default -> throw new IllegalArgumentException(language + " is not compared word by word");
 		};
 	}

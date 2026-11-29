@@ -34,6 +34,7 @@ public final class VoiceChooser {
 			case VIETNAMESE -> List.of("vi");
 			case GERMAN -> List.of("de-DE", "de");
 			case ENGLISH -> List.of("en-US", "en");
+			case CZECH -> List.of("cs-CZ", "cs");
 		};
 	}
 

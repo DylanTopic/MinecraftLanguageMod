@@ -23,7 +23,8 @@ public enum Language {
 	PORTUGUESE("pt_br", "pt", "Portuguese (Brazil)", "Português (Brasil)", 3, "skip", "Itens do Minecraft:", true),
 	VIETNAMESE("vi_vn", "vi", "Vietnamese", "Tiếng Việt", 4, "skip", "Vật phẩm Minecraft:", true),
 	GERMAN("de_de", "de", "German", "Deutsch", 2, "skip", "Minecraft-Gegenstände:", true),
-	ENGLISH("en_us", "en", "English", "English", 3, "skip", "Minecraft items:", true);
+	ENGLISH("en_us", "en", "English", "English", 3, "skip", "Minecraft items:", true),
+	CZECH("cs_cz", "cs", "Czech", "Čeština", 3, "skip", "Předměty z Minecraftu:", true);
 
 	private final String id;
 	private final String whisperCode;
