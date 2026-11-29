@@ -1,18 +1,11 @@
 package io.github.dylantopic.langmod.client.audio;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.DataLine;
-import javax.sound.sampled.Line;
 import javax.sound.sampled.LineUnavailableException;
-import javax.sound.sampled.Mixer;
-import javax.sound.sampled.TargetDataLine;
 
 import io.github.dylantopic.langmod.LangMod;
+import io.github.dylantopic.langmod.core.audio.AudioBackend;
 import io.github.dylantopic.langmod.core.audio.Resampler;
 import io.github.dylantopic.langmod.core.audio.Vad;
 
@@ -39,15 +32,7 @@ public final class MicCapture implements AutoCloseable {
 		void onError(String message);
 	}
 
-	private static final AudioFormat[] FORMATS = {
-			new AudioFormat(16_000f, 16, 1, true, false),
-			new AudioFormat(48_000f, 16, 1, true, false),
-			new AudioFormat(44_100f, 16, 1, true, false),
-			new AudioFormat(48_000f, 16, 2, true, false),
-			new AudioFormat(44_100f, 16, 2, true, false),
-	};
-
-	private final TargetDataLine line;
+	private final MicSource source;
 	private final String deviceName;
 	private final Vad vad;
 	private final Listener listener;
@@ -58,9 +43,9 @@ public final class MicCapture implements AutoCloseable {
 	private volatile float thresholdDb = -50f;
 	private volatile boolean inSpeech;
 
-	private MicCapture(TargetDataLine line, String deviceName, Vad.Config vadConfig, Listener listener) {
-		this.line = line;
-		this.deviceName = deviceName;
+	private MicCapture(MicSource source, Vad.Config vadConfig, Listener listener) {
+		this.source = source;
+		this.deviceName = source.name() + " @ " + source.sampleRate() + " Hz";
 		this.vad = new Vad(vadConfig);
 		this.listener = listener;
 		this.thread = new Thread(this::run, "LangMod-Mic");
@@ -68,70 +53,56 @@ public final class MicCapture implements AutoCloseable {
 	}
 
 	/**
-	 * Opens the microphone and starts listening.
+	 * Opens the microphone and starts listening. On Linux this goes through OpenAL (PipeWire or
+	 * PulseAudio) and falls back to Java Sound if that can't open anything; elsewhere it is Java
+	 * Sound. See {@link AudioBackend}.
 	 *
 	 * @param preferredDevice part of a device name, or empty for the system default
 	 */
 	public static MicCapture open(String preferredDevice, Vad.Config vadConfig, Listener listener) throws LineUnavailableException {
-		LineUnavailableException last = null;
+		AudioBackend.Opened<MicSource> opened;
 
-		for (Mixer.Info mixer : candidateMixers(preferredDevice)) {
-			for (AudioFormat format : FORMATS) {
-				DataLine.Info info = new DataLine.Info(TargetDataLine.class, format);
-
-				try {
-					TargetDataLine line;
-					String name;
-
-					if (mixer == null) {
-						if (!AudioSystem.isLineSupported(info)) {
-							continue;
-						}
-
-						line = (TargetDataLine) AudioSystem.getLine(info);
-						name = "system default";
-					} else {
-						Mixer m = AudioSystem.getMixer(mixer);
-
-						if (!m.isLineSupported(info)) {
-							continue;
-						}
-
-						line = (TargetDataLine) m.getLine(info);
-						name = mixer.getName();
-					}
-
-					// About 100 ms of buffer; we read in 20 ms chunks.
-					int frameBytes = format.getFrameSize();
-					line.open(format, Math.max(frameBytes * (int) (format.getSampleRate() / 10), 4096));
-					line.start();
-					MicCapture capture = new MicCapture(line, name + " @ " + (int) format.getSampleRate() + " Hz", vadConfig, listener);
-					capture.thread.start();
-					LangMod.LOGGER.info("Microphone open: {}", capture.deviceName);
-					return capture;
-				} catch (LineUnavailableException | IllegalArgumentException | SecurityException e) {
-					last = e instanceof LineUnavailableException lue ? lue : new LineUnavailableException(e.getMessage());
-				}
-			}
+		try {
+			opened = AudioBackend.openFirst(AudioBackend.order(), backend -> switch (backend) {
+				case OPENAL -> OpenAlSource.open(preferredDevice);
+				case JAVA_SOUND -> JavaSoundSource.open(preferredDevice);
+			}, (backend, e) -> LangMod.LOGGER.warn("{} could not open a microphone ({}); trying the next way", backend.label(), e.getMessage()));
+		} catch (LineUnavailableException e) {
+			throw e;
+		} catch (Exception e) {
+			throw new LineUnavailableException(e.getMessage() == null ? e.toString() : e.getMessage());
 		}
 
-		throw last != null ? last : new LineUnavailableException("No microphone found");
+		MicCapture capture = new MicCapture(opened.value(), vadConfig, listener);
+		capture.thread.start();
+		LangMod.LOGGER.info("Microphone open: {} ({})", capture.deviceName, opened.backend().label());
+		return capture;
 	}
 
-	/** Names of all devices Java can record from. */
+	/**
+	 * Names of the devices that can be recorded from, for /langmod mics and the settings: the sound
+	 * server's sources on Linux (Java Sound's list if OpenAL has none), Java Sound's list elsewhere.
+	 */
 	public static List<String> deviceNames() {
-		List<String> names = new ArrayList<>();
+		for (AudioBackend backend : AudioBackend.order()) {
+			try {
+				List<String> names = switch (backend) {
+					case OPENAL -> OpenAlSource.deviceNames();
+					case JAVA_SOUND -> JavaSoundSource.deviceNames();
+				};
 
-		for (Mixer.Info info : AudioSystem.getMixerInfo()) {
-			if (supportsCapture(info)) {
-				names.add(info.getName());
+				if (!names.isEmpty()) {
+					return names;
+				}
+			} catch (RuntimeException | LinkageError e) {
+				LangMod.LOGGER.debug("{} can't list microphones: {}", backend.label(), e.toString());
 			}
 		}
 
-		return names;
+		return List.of();
 	}
 
-	/** While paused, audio is read and thrown away (the line stays open, nothing is recorded). */
+	/** While paused, audio is read and thrown away (the device stays open, nothing is recorded). */
 	public void setPaused(boolean paused) {
 		this.paused = paused;
 	}
@@ -157,24 +128,27 @@ public final class MicCapture implements AutoCloseable {
 	@Override
 	public void close() {
 		running = false;
-		line.stop();
-		line.close();
+		source.close();
 		LangMod.LOGGER.info("Microphone closed");
 	}
 
 	private void run() {
-		AudioFormat format = line.getFormat();
-		Resampler resampler = new Resampler((int) format.getSampleRate(), format.getChannels(), Vad.SAMPLE_RATE);
-		byte[] buffer = new byte[format.getFrameSize() * (int) (format.getSampleRate() / 50)];
+		Resampler resampler = new Resampler(source.sampleRate(), source.channels(), Vad.SAMPLE_RATE);
+		// 20 ms of 16-bit audio.
+		byte[] buffer = new byte[2 * source.channels() * (source.sampleRate() / 50)];
 		float[] frame = new float[Vad.FRAME_SAMPLES];
 		int filled = 0;
 		boolean wasPaused = false;
 
 		try {
 			while (running) {
-				int read = line.read(buffer, 0, buffer.length);
+				int read = source.read(buffer);
 
-				if (read <= 0) {
+				if (read < 0) {
+					break; // closed
+				}
+
+				if (read == 0) {
 					continue;
 				}
 
@@ -216,39 +190,9 @@ public final class MicCapture implements AutoCloseable {
 			if (running) {
 				LangMod.LOGGER.error("Microphone failed", e);
 				running = false;
-				line.close();
+				source.close();
 				listener.onError(e.getMessage() == null ? e.toString() : e.getMessage());
 			}
-		}
-	}
-
-	private static List<Mixer.Info> candidateMixers(String preferred) {
-		List<Mixer.Info> result = new ArrayList<>();
-		String wanted = preferred == null ? "" : preferred.trim().toLowerCase(Locale.ROOT);
-
-		if (!wanted.isEmpty()) {
-			for (Mixer.Info info : AudioSystem.getMixerInfo()) {
-				String name = (info.getName() + " " + info.getDescription()).toLowerCase(Locale.ROOT);
-
-				if (name.contains(wanted) && supportsCapture(info)) {
-					result.add(info);
-				}
-			}
-
-			if (result.isEmpty()) {
-				LangMod.LOGGER.warn("No microphone matching '{}' (have: {}); using the default", preferred, deviceNames());
-			}
-		}
-
-		result.add(null); // system default
-		return result;
-	}
-
-	private static boolean supportsCapture(Mixer.Info info) {
-		try {
-			return AudioSystem.getMixer(info).isLineSupported(new Line.Info(TargetDataLine.class));
-		} catch (RuntimeException e) {
-			return false;
 		}
 	}
 }
