@@ -21,6 +21,7 @@ class VoiceChooserTest {
 	private static final Voice ELSA = voice("Microsoft Elsa", "it-IT");
 	private static final Voice MATEJ = voice("Microsoft Matej", "hr-HR");
 	private static final Voice HARUKA = voice("Microsoft Haruka", "ja-JP");
+	private static final Voice JAKUB = voice("Microsoft Jakub", "cs-CZ");
 
 	private static Voice voice(String name, String locale) {
 		return new Voice("id:" + name, name, locale, "");
@@ -32,6 +33,9 @@ class VoiceChooserTest {
 		assertEquals(HELENA, VoiceChooser.choose(Language.SPANISH, List.of(DAVID, HELENA), "").orElseThrow(), "Spain's voice when Mexico has none");
 		assertEquals(HARUKA, VoiceChooser.choose(Language.JAPANESE, List.of(DAVID, HUIHUI, HARUKA), "").orElseThrow());
 		assertEquals(DAVID, VoiceChooser.choose(Language.ENGLISH, List.of(HUIHUI, DAVID), "").orElseThrow(), "English Windows' own voice");
+		assertEquals(JAKUB, VoiceChooser.choose(Language.CZECH, List.of(DAVID, MATEJ, JAKUB), "").orElseThrow(), "Czech's own voice");
+		assertTrue(VoiceChooser.choose(Language.CZECH, List.of(DAVID, MATEJ), "").isEmpty(), "no other voice reads Czech");
+		assertEquals(MATEJ, VoiceChooser.choose(Language.BOSNIAN, List.of(JAKUB, MATEJ), "").orElseThrow(), "Bosnian is not read by a Czech voice");
 	}
 
 	@Test

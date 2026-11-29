@@ -14,7 +14,8 @@ final class ScriptedVoices implements TextToSpeech {
 	@Override
 	public List<Voice> voices() {
 		return List.of(voice("zh-CN"), voice("es-MX"), voice("fr-CA"), voice("ko-KR"), voice("ru-RU"), voice("nl-NL"), voice("it-IT"),
-				voice("ja-JP"), voice("hr-HR"), voice("pt-BR"), voice("vi-VN"), voice("de-DE"), voice("en-US"));
+				voice("ja-JP"), voice("hr-HR"), voice("pt-BR"), voice("vi-VN"), voice("de-DE"), voice("en-US"),
+				voice("cs-CZ"));
 	}
 
 	@Override
