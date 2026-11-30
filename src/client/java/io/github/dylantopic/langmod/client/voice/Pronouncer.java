@@ -7,20 +7,16 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
-
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.Clip;
-import javax.sound.sampled.LineEvent;
-import javax.sound.sampled.LineUnavailableException;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -30,6 +26,7 @@ import io.github.dylantopic.langmod.LangMod;
 import io.github.dylantopic.langmod.LangModConfig;
 import io.github.dylantopic.langmod.LanguagePacks;
 import io.github.dylantopic.langmod.client.ClientMessages;
+import io.github.dylantopic.langmod.core.audio.AudioBackend;
 import io.github.dylantopic.langmod.core.audio.Wav;
 import io.github.dylantopic.langmod.core.lang.Language;
 import io.github.dylantopic.langmod.core.lang.NameEntry;
@@ -41,7 +38,8 @@ import io.github.dylantopic.langmod.core.tts.WindowsTts;
 /**
  * Says item names out loud with a voice installed on the computer: after a wrong answer, when an
  * item is lost, on the "hear it again" key and as a preview in the settings. The sound is made and
- * played on a background thread at Minecraft's Voice/Speech volume. {@link #busy()} stays true from
+ * played on a background thread at Minecraft's Voice/Speech volume, on the output device chosen in
+ * Minecraft (through OpenAL on Linux, Java Sound elsewhere; see {@link AudioBackend}). {@link #busy()} stays true from
  * the request until shortly after the voice stops; meanwhile the microphone is paused (so it does
  * not hear the voice) and the countdown waits.
  */
@@ -50,6 +48,8 @@ public final class Pronouncer {
 	/** After the voice stops, the speakers' delay and the room can still carry it into the microphone. */
 	private static final long ECHO_MILLIS = 600;
 	private static final int CACHE_SIZE = 64;
+	/** How long the output device stays open after the voice stops, so a few names in a row don't reopen it. */
+	private static final long IDLE_MILLIS = 15_000;
 
 	public enum Status {
 		/** Not asked for yet. */
@@ -61,7 +61,7 @@ public final class Pronouncer {
 		UNAVAILABLE
 	}
 
-	private final ExecutorService worker = Executors.newSingleThreadExecutor(runnable -> {
+	private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(runnable -> {
 		Thread thread = new Thread(runnable, "LangMod voice");
 		thread.setDaemon(true);
 		return thread;
@@ -88,7 +88,12 @@ public final class Pronouncer {
 	private TextToSpeech engine;
 	private TextToSpeech testEngine;
 	private boolean silent;
-	private Clip clip;
+	private VoiceOutput output;
+	/** The Minecraft device {@link #output} was opened for (null: the system default). */
+	private String outputDevice;
+	/** Counts what was played, so a pending release knows whether something newer came. */
+	private int plays;
+	private boolean loggedOutput;
 	private boolean warnedNoSound;
 
 	private Pronouncer() {
@@ -182,10 +187,11 @@ public final class Pronouncer {
 		double speed = config.voiceSpeed;
 		String preferred = config.voiceName(language);
 		float volume = volume();
+		String device = soundDevice();
 		waiting.incrementAndGet();
 		boolean queued = run(() -> {
 			try {
-				play(sound(language, text, speed, preferred), volume);
+				play(sound(language, text, speed, preferred), volume, device);
 				lastSaid = text;
 				said.incrementAndGet();
 			} catch (NoVoice e) {
@@ -214,12 +220,12 @@ public final class Pronouncer {
 	/** Stops the voice (leaving a world). */
 	public void stop() {
 		busyUntil = System.nanoTime();
-		run(this::stopClip);
+		run(this::stopOutput);
 	}
 
 	public void shutdown() {
 		run(() -> {
-			stopClip();
+			closeOutput();
 
 			if (engine != null) {
 				engine.close();
@@ -326,9 +332,9 @@ public final class Pronouncer {
 		return wav;
 	}
 
-	private void play(byte[] wav, float volume) {
+	private void play(byte[] wav, float volume, String device) {
 		Wav.Audio audio = Wav.decode(wav);
-		stopClip();
+		stopOutput();
 
 		if (volume <= 0 && !silent) {
 			return; // Voice/Speech is turned all the way down: nothing to wait for
@@ -341,22 +347,16 @@ public final class Pronouncer {
 		}
 
 		try {
-			AudioFormat.Encoding encoding = audio.floating() ? AudioFormat.Encoding.PCM_FLOAT
-					: audio.bitsPerSample() == 8 ? AudioFormat.Encoding.PCM_UNSIGNED : AudioFormat.Encoding.PCM_SIGNED;
-			int frameSize = audio.channels() * audio.bitsPerSample() / 8;
-			AudioFormat format = new AudioFormat(encoding, audio.sampleRate(), audio.bitsPerSample(), audio.channels(), frameSize,
-					audio.sampleRate(), false);
-			byte[] data = audio.bitsPerSample() == 16 && !audio.floating() ? scaled(audio.data(), volume) : audio.data();
-			Clip opened = AudioSystem.getClip();
-			opened.open(format, data, 0, data.length);
-			opened.addLineListener(event -> {
-				if (event.getType() == LineEvent.Type.STOP) {
-					event.getLine().close();
+			openOutput(device).play(audio, volume);
+			int played = ++plays;
+			worker.schedule(() -> {
+				if (plays == played) {
+					releaseIdleOutput();
 				}
-			});
-			opened.start();
-			clip = opened;
-		} catch (LineUnavailableException | IllegalArgumentException | SecurityException e) {
+			}, audio.millis() + IDLE_MILLIS, TimeUnit.MILLISECONDS);
+		} catch (Exception e) {
+			closeOutput(); // opened again next time, maybe on a device that works by then
+
 			if (!warnedNoSound) {
 				warnedNoSound = true;
 				LangMod.LOGGER.warn("Can't play the voice: {}", e.toString());
@@ -364,29 +364,60 @@ public final class Pronouncer {
 		}
 	}
 
-	private void stopClip() {
-		if (clip != null) {
-			clip.stop();
-			clip.close();
-			clip = null;
+	/** The output for Minecraft's {@code device}, opened when first needed or when the device changed. */
+	private VoiceOutput openOutput(String device) throws Exception {
+		if (output != null && !Objects.equals(device, outputDevice)) {
+			closeOutput();
+		}
+
+		if (output == null) {
+			AudioBackend.Opened<VoiceOutput> opened = AudioBackend.openFirst(AudioBackend.order(), backend -> switch (backend) {
+				case OPENAL -> OpenAlOutput.open(device);
+				case JAVA_SOUND -> new JavaSoundOutput();
+			}, (backend, e) -> LangMod.LOGGER.warn("{} can't play the voice ({}); trying the next way", backend.label(), e.getMessage()));
+			output = opened.value();
+			outputDevice = device;
+
+			if (loggedOutput) {
+				LangMod.LOGGER.debug("Voice output: {} ({})", output.name(), opened.backend().label());
+			} else {
+				loggedOutput = true;
+				LangMod.LOGGER.info("Voice output: {} ({})", output.name(), opened.backend().label());
+			}
+		}
+
+		return output;
+	}
+
+	private void stopOutput() {
+		if (output != null) {
+			output.stop();
 		}
 	}
 
-	/** 16-bit little-endian samples at a lower volume. */
-	private static byte[] scaled(byte[] data, float volume) {
-		if (volume >= 0.999f) {
-			return data;
+	/** Lets the device go once nothing has played for a while: the sound server then shows no LangMod stream. */
+	private void releaseIdleOutput() {
+		if (output != null && !output.playing()) {
+			closeOutput();
 		}
+	}
 
-		byte[] out = new byte[data.length];
+	private void closeOutput() {
+		if (output != null) {
+			try {
+				output.close();
+			} catch (RuntimeException e) {
+				LangMod.LOGGER.debug("Closing the voice output: {}", e.toString());
+			}
 
-		for (int i = 0; i + 1 < data.length; i += 2) {
-			int sample = Math.round((short) ((data[i] & 0xFF) | (data[i + 1] << 8)) * volume);
-			out[i] = (byte) sample;
-			out[i + 1] = (byte) (sample >> 8);
+			output = null;
 		}
+	}
 
-		return out;
+	/** Minecraft's output device (Music & Sounds > Device), or null for the system default. */
+	private static String soundDevice() {
+		String device = Minecraft.getInstance().options.soundDevice().get();
+		return Options.isSoundDeviceDefault(device) ? null : device;
 	}
 
 	/** Minecraft's Master times Voice/Speech volume. */

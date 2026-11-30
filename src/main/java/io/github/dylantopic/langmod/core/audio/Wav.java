@@ -29,6 +29,62 @@ public final class Wav {
 	private Wav() {
 	}
 
+	/**
+	 * The same sound as 16-bit signed samples in one or two channels: what every OpenAL can play
+	 * without extensions. 8-, 24- and 32-bit and float samples are converted; more than two channels
+	 * are mixed down to mono. Returns {@code audio} itself when it already fits.
+	 */
+	public static Audio toPcm16(Audio audio) {
+		int inChannels = audio.channels();
+
+		if (audio.bitsPerSample() == 16 && !audio.floating() && inChannels <= 2) {
+			return audio;
+		}
+
+		int bytes = audio.bitsPerSample() / 8;
+		int outChannels = inChannels <= 2 ? inChannels : 1;
+		int frames = bytes <= 0 || inChannels <= 0 ? 0 : audio.data().length / (bytes * inChannels);
+		ByteBuffer in = ByteBuffer.wrap(audio.data()).order(ByteOrder.LITTLE_ENDIAN);
+		byte[] out = new byte[frames * outChannels * 2];
+
+		for (int f = 0; f < frames; f++) {
+			for (int c = 0; c < outChannels; c++) {
+				float value;
+
+				if (outChannels == inChannels) {
+					value = sample(in, (f * inChannels + c) * bytes, audio);
+				} else {
+					value = 0;
+
+					for (int k = 0; k < inChannels; k++) {
+						value += sample(in, (f * inChannels + k) * bytes, audio);
+					}
+
+					value /= inChannels;
+				}
+
+				int scaled = Math.round(Math.max(-1f, Math.min(1f, value)) * 32767f);
+				int at = (f * outChannels + c) * 2;
+				out[at] = (byte) scaled;
+				out[at + 1] = (byte) (scaled >> 8);
+			}
+		}
+
+		return new Audio(audio.sampleRate(), outChannels, 16, false, out);
+	}
+
+	/** One sample in [-1, 1]. */
+	private static float sample(ByteBuffer in, int at, Audio audio) {
+		return switch (audio.bitsPerSample()) {
+			case 8 -> ((in.get(at) & 0xFF) - 128) / 128f;
+			case 16 -> in.getShort(at) / 32768f;
+			case 24 -> ((in.get(at) & 0xFF) | (in.get(at + 1) & 0xFF) << 8 | in.get(at + 2) << 16) / 8_388_608f;
+			case 32 -> audio.floating() ? in.getFloat(at) : in.getInt(at) / 2_147_483_648f;
+			case 64 -> audio.floating() ? (float) in.getDouble(at) : (float) (in.getLong(at) / 9.223372036854775807E18);
+			default -> throw new IllegalArgumentException("unsupported sample size: " + audio.bitsPerSample() + " bits");
+		};
+	}
+
 	/** Reads a RIFF/WAVE file with PCM samples (plain, float or WAVE_FORMAT_EXTENSIBLE). */
 	public static Audio decode(byte[] file) {
 		ByteBuffer buffer = ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN);
