@@ -14,6 +14,13 @@ releasing.
   is said out loud; nothing is lost. At most one quiz a minute (adjustable), never during an item
   challenge. Works on any server.
 - New settings: "Quizzes while playing" and "Time between quizzes".
+- **Linux: the microphone chosen in PipeWire or PulseAudio** is the one that listens. With
+  "Microphone" left empty, the mod follows the system's default input, and `/langmod mics` and the
+  settings list the inputs by the names your desktop shows (accents don't matter when typing one).
+  Before, the mod only saw the raw sound cards and often listened to an input with nothing plugged
+  in. A "Microphone" saved from the old list (such as `PCH`) now falls back to the default: pick it
+  again. Names said out loud would go the same way, to the output chosen in Minecraft's sound
+  settings (no voices on Linux for the moment). Windows and macOS are unchanged.
 
 ## 0.2.0
 
